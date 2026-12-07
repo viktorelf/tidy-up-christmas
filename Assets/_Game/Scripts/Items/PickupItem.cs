@@ -178,7 +178,17 @@ namespace TidyUp.Items
                     GameObject go = Instantiate(definition.Prefab, transform);
                     go.name = ModelVisualName;
                     go.transform.localPosition = Vector3.zero;
-                    go.transform.localRotation = Quaternion.identity;
+                    go.transform.localRotation = Quaternion.Euler(definition.ModelRotation);
+                    go.transform.localScale = Vector3.Scale(go.transform.localScale, Vector3.one * definition.ModelScale);
+                    if (definition.MaterialOverride != null)
+                    {
+                        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                        {
+                            var mats = r.sharedMaterials;
+                            for (int i = 0; i < mats.Length; i++) mats[i] = definition.MaterialOverride;
+                            r.sharedMaterials = mats;
+                        }
+                    }
                     // The root owns physics; extra rigidbodies on the model would fight it.
                     foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) DestroySafe(rb);
                     changed = true;

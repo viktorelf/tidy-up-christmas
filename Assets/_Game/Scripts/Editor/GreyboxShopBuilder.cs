@@ -39,6 +39,7 @@ namespace TidyUp.EditorTools
         private const string PlayerPrefabPath = Root + "/Prefabs/Player/Player.prefab";
         private const string TallShelfPrefabPath = PrefabsFolder + "/Shelf_Tall.prefab";
         private const string LowShelfPrefabPath = PrefabsFolder + "/Shelf_Low.prefab";
+        private const string MugShelfPrefabPath = PrefabsFolder + "/Shelf_Tall_8Slots.prefab";
 
         // Room.
         private const float HalfWidth = 7f;      // X from -7 to 7
@@ -122,7 +123,8 @@ namespace TidyUp.EditorTools
                 new ItemSpec("candle", "Свеча", PlaceholderShape.Cylinder, new Vector3(0.08f, 0.22f, 0.08f), 0.2f),
                 new ItemSpec("candle_holder", "Подсвечник", PlaceholderShape.Cylinder, new Vector3(0.18f, 0.12f, 0.18f), 0.5f)),
             new DeptSpec(Tableware, "Посуда", new Color(0.30f, 0.50f, 0.80f),
-                new ItemSpec("reindeer_mug", "Кружка с оленем", PlaceholderShape.Cylinder, new Vector3(0.12f, 0.14f, 0.12f), 0.35f),
+                // Reindeer mugs come from Daniel's model: Tidy Up > Items > Create Reindeer Mug Variants.
+                new ItemSpec("teapot", "Чайник", PlaceholderShape.Sphere, new Vector3(0.22f, 0.2f, 0.22f), 0.8f),
                 new ItemSpec("festive_plate", "Праздничная тарелка", PlaceholderShape.Cylinder, new Vector3(0.3f, 0.03f, 0.3f), 0.5f)),
             new DeptSpec(Toys, "Игрушки", new Color(0.30f, 0.70f, 0.35f),
                 new ItemSpec("teddy_bear", "Плюшевый мишка", PlaceholderShape.Capsule, new Vector3(0.2f, 0.3f, 0.18f), 0.4f),
@@ -198,6 +200,7 @@ namespace TidyUp.EditorTools
             playerPrefab = UpgradePlayerPrefab(PlayerPrefabPath);
             GameObject tallShelf = GetOrCreatePrefab(TallShelfPrefabPath, rebuildAssets, CreateTallShelf);
             GameObject lowShelf = GetOrCreatePrefab(LowShelfPrefabPath, rebuildAssets, CreateLowShelf);
+            GameObject mugShelf = GetOrCreatePrefab(MugShelfPrefabPath, rebuildAssets, CreateMugShelf);
 
             SetupLighting();
 
@@ -209,7 +212,7 @@ namespace TidyUp.EditorTools
             BuildOutside(env);
 
             var furniture = new GameObject("--- Shelves ---").transform;
-            BuildGroundFloorShelves(furniture, tallShelf, lowShelf);
+            BuildGroundFloorShelves(furniture, tallShelf, lowShelf, mugShelf);
             BuildMezzanineShelves(furniture, tallShelf, lowShelf);
 
             var decor = new GameObject("--- Decor ---").transform;
@@ -452,9 +455,14 @@ namespace TidyUp.EditorTools
         /// Tall wall shelf: 2 m wide, 0.5 m deep, 2.2 m tall, 4 boards x 3 slots.
         /// Origin at bottom-center-back, front faces +Z.
         /// </summary>
-        private static GameObject CreateTallShelf()
+        private static GameObject CreateTallShelf() => CreateTallShelf("Shelf_Tall", 3);
+
+        /// <summary>Same tall shelf, but 8 narrow slots per board: a row of mugs.</summary>
+        private static GameObject CreateMugShelf() => CreateTallShelf("Shelf_Tall_8Slots", 8);
+
+        private static GameObject CreateTallShelf(string name, int slotsPerBoard)
         {
-            var root = new GameObject("Shelf_Tall");
+            var root = new GameObject(name);
             root.AddComponent<ShelfDepartment>();
             const float w = TallW, d = TallD, h = TallH, t = BoardT;
             Material wood = Mats["Shelf_Wood"];
@@ -470,7 +478,7 @@ namespace TidyUp.EditorTools
                 Box($"Board_{i}", root.transform, new Vector3(0f, boards[i], d / 2), new Vector3(w - 2 * t, t, d - t), wood);
                 float surface = boards[i] + t / 2;
                 float next = i + 1 < boards.Length ? boards[i + 1] - t / 2 : h - t;
-                AddSlots(root.transform, $"Board{i}", surface, next - surface - 0.02f, w - 2 * t, d, t, 3);
+                AddSlots(root.transform, $"Board{i}", surface, next - surface - 0.02f, w - 2 * t, d, t, slotsPerBoard);
             }
             return root;
         }
@@ -716,7 +724,7 @@ namespace TidyUp.EditorTools
 
         // --------------------------------------------------------------- shelves
 
-        private static void BuildGroundFloorShelves(Transform parent, GameObject tall, GameObject low)
+        private static void BuildGroundFloorShelves(Transform parent, GameObject tall, GameObject low, GameObject mugs)
         {
             var root = Group("GroundFloor", parent);
 
@@ -733,8 +741,10 @@ namespace TidyUp.EditorTools
 
             // Right wall: tableware (faces -X).
             var tableware = Group("Dept_Tableware", root);
-            foreach (float z in wallZ)
-                PlaceShelf(tall, tableware, "Shelf_Right", new Vector3(HalfWidth, 0f, z), -90f, Tableware, TallH);
+            // The first one (closest to the entrance) is the mug shelf: 8 slots per board.
+            for (int i = 0; i < wallZ.Length; i++)
+                PlaceShelf(i == 0 ? mugs : tall, tableware, i == 0 ? "Shelf_Mugs" : "Shelf_Right",
+                    new Vector3(HalfWidth, 0f, wallZ[i]), -90f, Tableware, TallH);
             Sign(tableware, Tableware, new Vector3(HalfWidth, 2.55f, 4.35f), -90f, 4f);
             Gondola(low, tableware, new Vector3(4f, 0f, 3.1f), 90f, Tableware);
             Gondola(low, tableware, new Vector3(4f, 0f, 5.2f), 90f, Tableware);
@@ -951,6 +961,19 @@ namespace TidyUp.EditorTools
                     CreateItem(parent, def, $"Item_{def.Id}_{copy:00}", pos, Quaternion.Euler(0f, yaw, 0f));
                     index++;
                 }
+            }
+
+            // Variants made from Daniel's models (e.g. the 8 reindeer mugs): one of each.
+            if (!AssetDatabase.IsValidFolder(ModelVariantsTool.MugItemsFolder)) return;
+            foreach (string guid in AssetDatabase.FindAssets("t:ItemDefinition", new[] { ModelVariantsTool.MugItemsFolder }))
+            {
+                var def = AssetDatabase.LoadAssetAtPath<ItemDefinition>(AssetDatabase.GUIDToAssetPath(guid));
+                if (def == null) continue;
+                Area area = MessAreas[(index * 7) % MessAreas.Length];
+                Vector3 pos = FindFreeSpot(area, rng, used);
+                used.Add(pos);
+                CreateItem(parent, def, $"Item_{def.Id}", pos, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
+                index++;
             }
         }
 
