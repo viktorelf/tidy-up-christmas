@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TidyUp.Game;
 using TidyUp.Interaction;
 using TidyUp.Player;
@@ -14,12 +15,13 @@ namespace TidyUp.Items
     }
 
     /// <summary>
-    /// Lives on the Player. Holds one PickupItem in front of the camera.
-    /// While carrying: aim at a shelf slot, E = place (only in the right department),
-    /// Q / right mouse = drop. When aiming at a free matching slot the item previews
-    /// right on the slot, so the player sees where it will stand.
+    /// Lives on the Player. Carries up to <see cref="Capacity"/> items (a small inventory).
+    /// Only the selected item is shown in the hand; mouse wheel or keys 1-5 switch between them.
+    /// E on an item = pick it up too, E on a shelf slot = put the selected item there
+    /// (only in the right department), Q / right mouse = drop the selected item.
+    /// When aiming at a free matching slot the selected item previews right on the slot.
     /// </summary>
-    [DefaultExecutionOrder(10)] // after InteractionRaycaster, so one E press never does two things
+    [DefaultExecutionOrder(-10)] // before InteractionRaycaster: placing on a shelf wins over picking up
     [DisallowMultipleComponent]
     public class ItemCarrier : MonoBehaviour
     {
@@ -28,6 +30,9 @@ namespace TidyUp.Items
         [SerializeField] private PlayerInputReader input;
         [SerializeField] private InteractionRaycaster raycaster;
         [SerializeField] private FirstPersonController controller;
+
+        [Header("Inventory")]
+        [SerializeField, Range(1, 9)] private int capacity = 5;
 
         [Header("Holding")]
         [Tooltip("Where the item is held, relative to the camera (x right, y up, z forward).")]
@@ -45,12 +50,22 @@ namespace TidyUp.Items
         [Header("Messages")]
         [SerializeField] private string wrongDepartmentMessage = "Это не сюда. «{0}» лежит в отделе «{1}».";
         [SerializeField] private string occupiedMessage = "Это место уже занято.";
+        [SerializeField] private string fullMessage = "Руки заняты: можно нести не больше {0} предметов.";
 
         private readonly RaycastHit[] _hits = new RaycastHit[24];
-        private int _pickupFrame = -1;
+        private readonly List<PickupItem> _items = new List<PickupItem>();
+        private int _selected;
 
-        public PickupItem Carried { get; private set; }
-        public bool IsCarrying => Carried != null;
+        /// <summary>Everything carried, in pick-up order.</summary>
+        public IReadOnlyList<PickupItem> Items => _items;
+        public int Capacity => capacity;
+        public int SelectedIndex => _selected;
+
+        /// <summary>The selected item (the one in the hand), or null.</summary>
+        public PickupItem Carried => _items.Count > 0 ? _items[_selected] : null;
+        public bool IsCarrying => _items.Count > 0;
+        public bool IsFull => _items.Count >= capacity;
+
         public PlacementSlot TargetSlot { get; private set; }
         public PlacementTarget Target { get; private set; }
 
@@ -73,31 +88,70 @@ namespace TidyUp.Items
 
         public bool TryPickUp(PickupItem item)
         {
-            if (item == null || IsCarrying || item.IsCarried) return false;
-            Carried = item;
-            _pickupFrame = Time.frameCount;
+            if (item == null || item.IsCarried || _items.Contains(item)) return false;
+            if (IsFull)
+            {
+                GameMessages.Show(string.Format(fullMessage, capacity));
+                return false;
+            }
+
             item.OnPickedUp();
-            if (raycaster != null) raycaster.Suppressed = true;
+            _items.Add(item);
+            Select(_items.Count - 1); // the new item goes into the hand
             return true;
         }
 
         private void Update()
         {
+            _items.RemoveAll(i => i == null);
+            if (_selected >= _items.Count) _selected = Mathf.Max(0, _items.Count - 1);
+
             bool canControl = (controller == null || controller.InputEnabled)
                               && Cursor.lockState == CursorLockMode.Locked;
 
             FindTarget();
 
-            if (Carried == null)
+            bool handledInteract = false;
+            if (canControl && input != null && IsCarrying)
             {
-                if (raycaster != null && raycaster.Suppressed) raycaster.Suppressed = false;
-                return;
+                HandleSelectionInput();
+
+                if (input.InteractPressed && TargetSlot != null)
+                {
+                    TryPlace();
+                    handledInteract = true;
+                }
+                else if (input.DropPressed)
+                {
+                    Drop();
+                }
             }
 
-            if (!canControl || input == null || Time.frameCount == _pickupFrame) return;
+            // While aiming at a shelf with something in hand, E means "place", not "pick up".
+            if (raycaster != null) raycaster.Suppressed = handledInteract || (IsCarrying && TargetSlot != null);
+        }
 
-            if (input.InteractPressed) TryPlace();
-            else if (input.DropPressed) Drop();
+        private void HandleSelectionInput()
+        {
+            if (_items.Count < 2) return;
+            int newIndex = _selected;
+            if (input.ScrollDelta > 0.01f) newIndex--;
+            else if (input.ScrollDelta < -0.01f) newIndex++;
+            if (input.SelectSlotPressed >= 0 && input.SelectSlotPressed < _items.Count) newIndex = input.SelectSlotPressed;
+            newIndex = (newIndex % _items.Count + _items.Count) % _items.Count; // wrap around
+            if (newIndex != _selected) Select(newIndex);
+        }
+
+        private void Select(int index)
+        {
+            _selected = Mathf.Clamp(index, 0, Mathf.Max(0, _items.Count - 1));
+            for (int i = 0; i < _items.Count; i++) _items[i].SetStowed(i != _selected);
+            // Start the newly selected item at the hand, not where it was hidden.
+            if (Carried != null)
+            {
+                GetHoldPose(out Vector3 p, out Quaternion r);
+                Carried.transform.SetPositionAndRotation(p, r);
+            }
         }
 
         private void LateUpdate()
@@ -120,6 +174,10 @@ namespace TidyUp.Items
             Transform item = Carried.transform;
             item.SetPositionAndRotation(Vector3.Lerp(item.position, targetPos, t),
                 Quaternion.Slerp(item.rotation, targetRot, t));
+
+            // Hidden items travel with the player so they're never left behind in another room.
+            for (int i = 0; i < _items.Count; i++)
+                if (i != _selected) _items[i].transform.position = view.position;
         }
 
         private void GetHoldPose(out Vector3 position, out Quaternion rotation)
@@ -149,8 +207,8 @@ namespace TidyUp.Items
             for (int i = 0; i < count; i++)
             {
                 Collider c = _hits[i].collider;
-                if (c.transform.IsChildOf(transform)) continue;                 // the player
-                if (Carried != null && c.transform.IsChildOf(Carried.transform)) continue; // the carried item
+                if (c.transform.IsChildOf(transform)) continue;                       // the player
+                if (IsCarriedCollider(c)) continue;                                   // carried items
                 if (c.isTrigger && c.GetComponent<PlacementSlot>() == null) continue; // other triggers
                 if (_hits[i].distance < best)
                 {
@@ -163,9 +221,10 @@ namespace TidyUp.Items
             PlacementSlot slot = bestCollider.GetComponent<PlacementSlot>();
             if (slot == null)
             {
-                // Looking straight at an item that already stands on a shelf.
+                // Looking straight at an item on a shelf: if there's room in the hands, let the player
+                // pick it up; otherwise treat it as its (occupied) slot.
                 var placed = bestCollider.GetComponentInParent<PickupItem>();
-                if (placed != null && placed.IsPlaced) slot = placed.Slot;
+                if (placed != null && placed.IsPlaced && IsFull) slot = placed.Slot;
             }
             if (slot == null) return;
 
@@ -178,17 +237,24 @@ namespace TidyUp.Items
             else Target = PlacementTarget.FreeSlot;
         }
 
+        private bool IsCarriedCollider(Collider c)
+        {
+            foreach (PickupItem item in _items)
+                if (item != null && c.transform.IsChildOf(item.transform)) return true;
+            return false;
+        }
+
         private void TryPlace()
         {
             switch (Target)
             {
                 case PlacementTarget.FreeSlot:
                     PickupItem item = Carried;
-                    Carried = null;
-                    item.OnPlaced(TargetSlot);
+                    PlacementSlot slot = TargetSlot;
+                    RemoveSelected();
+                    item.OnPlaced(slot);
                     TargetSlot = null;
                     Target = PlacementTarget.None;
-                    if (raycaster != null) raycaster.Suppressed = false;
                     break;
 
                 case PlacementTarget.WrongDepartment:
@@ -203,6 +269,7 @@ namespace TidyUp.Items
             }
         }
 
+        /// <summary>Drops the selected item in front of the player.</summary>
         public void Drop()
         {
             if (Carried == null) return;
@@ -217,11 +284,17 @@ namespace TidyUp.Items
                 pos = view.position + dir / dist * Mathf.Max(0.05f, hit.distance - 0.2f);
 
             PickupItem item = Carried;
-            Carried = null;
+            RemoveSelected();
             TargetSlot = null;
             Target = PlacementTarget.None;
             item.OnDropped(pos, rot, view.forward * dropSpeed);
-            if (raycaster != null) raycaster.Suppressed = false;
+        }
+
+        private void RemoveSelected()
+        {
+            if (_items.Count == 0) return;
+            _items.RemoveAt(_selected);
+            Select(Mathf.Min(_selected, _items.Count - 1));
         }
     }
 }
