@@ -45,6 +45,11 @@ namespace TidyUp.Items
         [SerializeField] private Vector3 placeholderSize = new Vector3(0.2f, 0.2f, 0.2f);
         [SerializeField] private Material placeholderMaterial;
 
+        [Header("Holding")]
+        [Tooltip("Where this item is held in front of the camera (x right, y up, z forward). " +
+                 "Leave at 0,0,0 to use the player's default (ItemCarrier > Hold Offset).")]
+        [SerializeField] private Vector3 holdOffset;
+
         [Header("Physics")]
         [SerializeField, Min(0.01f)] private float mass = 0.5f;
 
@@ -55,6 +60,7 @@ namespace TidyUp.Items
         public Material MaterialOverride => materialOverride;
         public Vector3 ModelRotation => modelRotation;
         public float ModelScale => modelScale;
+        public Vector3 HoldOffset => holdOffset;
         public PlaceholderShape PlaceholderShape => placeholderShape;
         public Vector3 PlaceholderSize => placeholderSize;
         public Material PlaceholderMaterial => placeholderMaterial;
