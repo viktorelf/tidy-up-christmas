@@ -80,6 +80,9 @@ namespace TidyUp.Items
             mass = newMass;
         }
 
+        /// <summary>Used by the editor tools.</summary>
+        public void EditorSetHoldOffset(Vector3 offset) => holdOffset = offset;
+
         /// <summary>Used by the editor tools to set up a color variant of a Blender model.</summary>
         public void EditorSetModel(GameObject newPrefab, Material newMaterialOverride)
         {
