@@ -18,7 +18,7 @@ namespace TidyUp.EditorTools
     ///   Mug_Reindeer_Normal              (shared normal map)
     ///   Mug_Reindeer_MetallicRoughness   (shared, glTF style: G = roughness, B = metallic)
     /// Menu: Tidy Up > Items > Create Reindeer Mug Variants. Running it again updates everything
-    /// (names you changed in the item assets are kept).
+    /// (display names = the color part of the texture name; edits you make in the item assets are kept).
     /// </summary>
     public static class ModelVariantsTool
     {
@@ -30,19 +30,6 @@ namespace TidyUp.EditorTools
         private const string MetallicRoughnessSuffix = "MetallicRoughness";
         private const string MetallicSmoothnessName = "Mug_Reindeer_MetallicSmoothness_URP";
         private const string TablewareDeptPath = "Assets/_Game/Data/Departments/Dept_tableware.asset";
-
-        /// <summary>Texture suffix -> Russian name for the player. Unknown suffixes still work.</summary>
-        private static readonly Dictionary<string, string> ColorNames = new Dictionary<string, string>
-        {
-            { "Original", "Классическая кружка с оленем" },
-            { "Chocolate", "Шоколадная кружка с оленем" },
-            { "Christmas", "Рождественская кружка с оленем" },
-            { "Frost", "Морозная кружка с оленем" },
-            { "Lavender", "Лавандовая кружка с оленем" },
-            { "Mint", "Мятная кружка с оленем" },
-            { "Pistachio", "Фисташковая кружка с оленем" },
-            { "Strawberry", "Клубничная кружка с оленем" },
-        };
 
         [MenuItem("Tidy Up/Items/Create Reindeer Mug Variants", priority = 0)]
         public static void CreateReindeerMugVariants()
@@ -120,7 +107,7 @@ namespace TidyUp.EditorTools
                 var item = AssetDatabase.LoadAssetAtPath<ItemDefinition>(itemPath);
                 if (item == null)
                 {
-                    string displayName = ColorNames.TryGetValue(suffix, out string ru) ? ru : $"Кружка с оленем ({suffix})";
+                    string displayName = suffix; // English color name from the texture: Chocolate, Mint...
                     item = ScriptableObject.CreateInstance<ItemDefinition>();
                     item.EditorInit($"reindeer_mug_{key}", displayName, department, PlaceholderShape.Cylinder,
                         new Vector3(0.12f, 0.14f, 0.12f), mat, 0.35f);
