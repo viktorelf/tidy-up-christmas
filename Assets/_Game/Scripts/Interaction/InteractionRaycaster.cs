@@ -10,10 +10,12 @@ namespace TidyUp.Interaction
     /// This is the base for the future pickup / placement system.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(0)]
     public class InteractionRaycaster : MonoBehaviour
     {
         [SerializeField] private Transform rayOrigin;
         [SerializeField] private PlayerInputReader input;
+        [SerializeField] private FirstPersonController controller;
         [SerializeField, Min(0.1f)] private float maxDistance = 2.5f;
         [SerializeField] private LayerMask layers = Physics.DefaultRaycastLayers;
         [SerializeField] private bool drawDebugRay = true;
@@ -23,6 +25,9 @@ namespace TidyUp.Interaction
         public IInteractable Current { get; private set; }
         public RaycastHit CurrentHit { get; private set; }
         public bool HasTarget => Current != null;
+
+        /// <summary>Set by other systems (e.g. while carrying an item) to stop normal interaction.</summary>
+        public bool Suppressed { get; set; }
         public string CurrentPrompt => Current != null ? Current.InteractionPrompt : string.Empty;
 
         /// <summary>Raised when the looked-at interactable changes (may be null).</summary>
@@ -31,6 +36,7 @@ namespace TidyUp.Interaction
         private void Awake()
         {
             if (input == null) input = GetComponentInParent<PlayerInputReader>();
+            if (controller == null) controller = GetComponentInParent<FirstPersonController>();
             if (rayOrigin == null)
             {
                 var cam = GetComponentInChildren<Camera>();
@@ -68,7 +74,8 @@ namespace TidyUp.Interaction
         private void Update()
         {
             IInteractable found = null;
-            bool active = Cursor.lockState == CursorLockMode.Locked;
+            bool active = Cursor.lockState == CursorLockMode.Locked && !Suppressed
+                          && (controller == null || controller.InputEnabled);
 
             if (active && TryGetClosestHit(out RaycastHit hit))
             {

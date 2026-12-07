@@ -30,6 +30,9 @@ namespace TidyUp.Player
         public bool SprintHeld { get; private set; }
         public bool InteractPressed { get; private set; }
 
+        /// <summary>Q / right mouse: drop the carried item.</summary>
+        public bool DropPressed { get; private set; }
+
         /// <summary>Escape: release the mouse cursor.</summary>
         public bool UnlockCursorPressed { get; private set; }
 
@@ -44,6 +47,7 @@ namespace TidyUp.Player
         private InputAction _crouch;
         private InputAction _sprint;
         private InputAction _interact;
+        private InputAction _drop;
         private InputAction _unlockCursor;
         private InputAction _lockCursor;
 
@@ -81,6 +85,10 @@ namespace TidyUp.Player
             _interact = new InputAction("Interact", InputActionType.Button, "<Keyboard>/e");
             _interact.AddBinding("<Gamepad>/buttonWest");
 
+            _drop = new InputAction("Drop", InputActionType.Button, "<Keyboard>/q");
+            _drop.AddBinding("<Mouse>/rightButton");
+            _drop.AddBinding("<Gamepad>/buttonNorth");
+
             _unlockCursor = new InputAction("UnlockCursor", InputActionType.Button, "<Keyboard>/escape");
             _lockCursor = new InputAction("LockCursor", InputActionType.Button, "<Mouse>/leftButton");
         }
@@ -94,6 +102,7 @@ namespace TidyUp.Player
             _crouch.Enable();
             _sprint.Enable();
             _interact.Enable();
+            _drop.Enable();
             _unlockCursor.Enable();
             _lockCursor.Enable();
         }
@@ -107,6 +116,7 @@ namespace TidyUp.Player
             _crouch.Disable();
             _sprint.Disable();
             _interact.Disable();
+            _drop.Disable();
             _unlockCursor.Disable();
             _lockCursor.Disable();
         }
@@ -120,6 +130,7 @@ namespace TidyUp.Player
             _crouch.Dispose();
             _sprint.Dispose();
             _interact.Dispose();
+            _drop.Dispose();
             _unlockCursor.Dispose();
             _lockCursor.Dispose();
         }
@@ -133,6 +144,7 @@ namespace TidyUp.Player
             CrouchHeld = _crouch.IsPressed();
             SprintHeld = _sprint.IsPressed();
             InteractPressed = _interact.WasPressedThisFrame();
+            DropPressed = _drop.WasPressedThisFrame();
             UnlockCursorPressed = _unlockCursor.WasPressedThisFrame();
             LockCursorPressed = _lockCursor.WasPressedThisFrame();
         }
@@ -150,6 +162,7 @@ namespace TidyUp.Player
             CrouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
             SprintHeld = Input.GetKey(KeyCode.LeftShift);
             InteractPressed = Input.GetKeyDown(KeyCode.E);
+            DropPressed = Input.GetKeyDown(KeyCode.Q) || Input.GetMouseButtonDown(1);
             UnlockCursorPressed = Input.GetKeyDown(KeyCode.Escape);
             LockCursorPressed = Input.GetMouseButtonDown(0);
         }
