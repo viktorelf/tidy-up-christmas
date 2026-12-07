@@ -22,4 +22,5 @@ MonoBehaviour:
   placeholderShape: 2
   placeholderSize: {x: 0.12, y: 0.14, z: 0.12}
   placeholderMaterial: {fileID: 2100000, guid: 57cc5f76774d20c468a90dfdb3f35e94, type: 2}
+  holdOffset: {x: 0, y: 0, z: 0}
   mass: 0.35

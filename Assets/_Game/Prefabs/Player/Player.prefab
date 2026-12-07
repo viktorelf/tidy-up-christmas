@@ -193,6 +193,7 @@ MonoBehaviour:
   standingCameraHeight: 1.65
   crouchingCameraHeight: 0.95
   crouchTransitionSpeed: 8
+  fieldOfView: 60
   mouseSensitivity: 0.12
   stickSensitivity: 140
   invertY: 0

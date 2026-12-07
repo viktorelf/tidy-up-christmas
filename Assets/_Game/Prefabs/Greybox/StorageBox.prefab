@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 4846337588314246242}
   - component: {fileID: 4280590366510010355}
   - component: {fileID: 1077753326730384464}
-  - component: {fileID: 5013069184006424266}
+  - component: {fileID: 631702858305705295}
   m_Layer: 0
   m_Name: StorageBox
   m_TagString: Untagged
@@ -141,7 +141,7 @@ Rigidbody:
   m_Interpolate: 1
   m_Constraints: 0
   m_CollisionDetection: 0
---- !u!114 &5013069184006424266
+--- !u!114 &631702858305705295
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -150,9 +150,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 2385204348994428851}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 477cfecc59d041a4ba4e0f5a48ea7d62, type: 3}
+  m_Script: {fileID: 11500000, guid: 923503921a5b41d1b546d44e4dca82ce, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: TidyUp.Game::TidyUp.Interaction.DebugInteractable
-  prompt: Inspect box
-  flashColor: {r: 1, g: 0.85, b: 0.3, a: 1}
-  flashDuration: 0.25
+  m_EditorClassIdentifier: TidyUp.Game::TidyUp.Items.PickupItem
+  definition: {fileID: 11400000, guid: 088f2c073a7d0484eb738112003a4a11, type: 2}
+  pickUpPrompt: "\u0412\u0437\u044F\u0442\u044C"
+  snapToSlotOnStart: 0
