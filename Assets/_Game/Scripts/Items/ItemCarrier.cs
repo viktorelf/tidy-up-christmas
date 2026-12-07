@@ -31,7 +31,7 @@ namespace TidyUp.Items
 
         [Header("Holding")]
         [Tooltip("Where the item is held, relative to the camera (x right, y up, z forward).")]
-        [SerializeField] private Vector3 holdOffset = new Vector3(0.22f, -0.28f, 0.65f);
+        [SerializeField] private Vector3 holdOffset = new Vector3(0.3f, -0.25f, 0.6f);
         [SerializeField, Min(1f)] private float followSharpness = 18f;
 
         [Header("Placing")]
@@ -59,6 +59,8 @@ namespace TidyUp.Items
 
         private void Awake()
         {
+            // Player prefabs saved with the first version keep the old, too-central hold position.
+            if (holdOffset == new Vector3(0.22f, -0.28f, 0.65f)) holdOffset = new Vector3(0.3f, -0.25f, 0.6f);
             if (input == null) input = GetComponentInParent<PlayerInputReader>();
             if (raycaster == null) raycaster = GetComponentInParent<InteractionRaycaster>();
             if (controller == null) controller = GetComponentInParent<FirstPersonController>();
@@ -122,7 +124,10 @@ namespace TidyUp.Items
 
         private void GetHoldPose(out Vector3 position, out Quaternion rotation)
         {
-            position = view.TransformPoint(holdOffset);
+            Vector3 offset = holdOffset;
+            if (Carried != null && Carried.Definition != null && Carried.Definition.HoldOffset != Vector3.zero)
+                offset = Carried.Definition.HoldOffset;
+            position = view.TransformPoint(offset);
             // Item front (+Z) looks back at the player; keep it upright.
             Vector3 flatForward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
             if (flatForward.sqrMagnitude < 0.001f) flatForward = transform.forward;
