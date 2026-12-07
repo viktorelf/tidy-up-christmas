@@ -43,6 +43,9 @@ namespace TidyUp.Player
         [SerializeField] private bool invertY;
         [SerializeField, Range(10f, 89f)] private float maxPitch = 85f;
 
+        [Tooltip("Camera pitch at start, degrees. Positive = look down (e.g. at the letter table).")]
+        [SerializeField, Range(-60f, 60f)] private float startPitch;
+
         [Header("Cursor")]
         [SerializeField] private bool lockCursorOnStart = true;
 
@@ -86,6 +89,7 @@ namespace TidyUp.Player
 
         private void Start()
         {
+            SetPitch(startPitch);
             if (lockCursorOnStart) SetCursorLocked(true);
         }
 
@@ -109,6 +113,8 @@ namespace TidyUp.Player
 
         private void HandleCursor()
         {
+            // While a menu / letter is open it owns Esc and clicks.
+            if (!InputEnabled) return;
             if (_input.UnlockCursorPressed) SetCursorLocked(false);
             else if (_input.LockCursorPressed && Cursor.lockState != CursorLockMode.Locked) SetCursorLocked(true);
         }
@@ -198,6 +204,13 @@ namespace TidyUp.Player
             if ((flags & CollisionFlags.Above) != 0 && _verticalVelocity > 0f) _verticalVelocity = 0f;
         }
 
+        /// <summary>Sets the camera's up/down angle in degrees (positive = look down).</summary>
+        public void SetPitch(float pitch)
+        {
+            _pitch = Mathf.Clamp(pitch, -maxPitch, maxPitch);
+            if (cameraRoot != null) cameraRoot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
         /// <summary>Teleports the player back to where they started the scene.</summary>
         public void Respawn()
         {
@@ -206,8 +219,7 @@ namespace TidyUp.Player
             _controller.enabled = true;
             _horizontalVelocity = Vector3.zero;
             _verticalVelocity = 0f;
-            _pitch = 0f;
-            if (cameraRoot != null) cameraRoot.localRotation = Quaternion.identity;
+            SetPitch(startPitch);
         }
     }
 }
