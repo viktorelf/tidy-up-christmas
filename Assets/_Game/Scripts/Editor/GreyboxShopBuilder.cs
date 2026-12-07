@@ -396,7 +396,7 @@ namespace TidyUp.EditorTools
             var cam = cameraRoot.AddComponent<Camera>();
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 200f;
-            cam.fieldOfView = 70f;
+            cam.fieldOfView = 60f;
             cameraRoot.AddComponent<AudioListener>();
 
             player.AddComponent<FirstPersonController>();

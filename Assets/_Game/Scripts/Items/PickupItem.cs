@@ -187,31 +187,12 @@ namespace TidyUp.Items
 
             if (definition.Prefab != null)
             {
-                if (placeholder != null)
-                {
-                    DestroySafe(placeholder.gameObject);
-                    changed = true;
-                }
-                if (model == null)
-                {
-                    GameObject go = Instantiate(definition.Prefab, transform);
-                    go.name = ModelVisualName;
-                    go.transform.localPosition = Vector3.zero;
-                    go.transform.localRotation = Quaternion.Euler(definition.ModelRotation);
-                    go.transform.localScale = Vector3.Scale(go.transform.localScale, Vector3.one * definition.ModelScale);
-                    if (definition.MaterialOverride != null)
-                    {
-                        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-                        {
-                            var mats = r.sharedMaterials;
-                            for (int i = 0; i < mats.Length; i++) mats[i] = definition.MaterialOverride;
-                            r.sharedMaterials = mats;
-                        }
-                    }
-                    // The root owns physics; extra rigidbodies on the model would fight it.
-                    foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) DestroySafe(rb);
-                    changed = true;
-                }
+                // Always rebuild the model, so changes in the ItemDefinition (rotation, scale, material,
+                // a re-exported FBX) show up without re-creating the scene objects.
+                if (placeholder != null) DestroySafe(placeholder.gameObject);
+                if (model != null) DestroySafe(model.gameObject);
+                CreateModelVisual();
+                changed = true;
             }
             else if (placeholder == null && model == null)
             {
@@ -220,6 +201,60 @@ namespace TidyUp.Items
             }
 
             if (changed || GetComponent<BoxCollider>() == null) FitCollider();
+        }
+
+        /// <summary>
+        /// "Visual (model)" is an empty wrapper; the prefab sits inside it with its own import
+        /// rotation/scale untouched (Blender FBX files often have -90 on X there). The wrapper gets the
+        /// fix-up rotation/scale from the definition and is moved so the model's bottom center is
+        /// exactly at the item's pivot, whatever pivot was set in Blender.
+        /// </summary>
+        private void CreateModelVisual()
+        {
+            var wrapper = new GameObject(ModelVisualName).transform;
+            wrapper.SetParent(transform, false);
+            wrapper.localRotation = Quaternion.Euler(definition.ModelRotation);
+            wrapper.localScale = Vector3.one * definition.ModelScale;
+            wrapper.gameObject.layer = gameObject.layer;
+
+            GameObject go = Instantiate(definition.Prefab, wrapper);
+            go.name = definition.Prefab.name;
+            Transform src = definition.Prefab.transform;
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = src.localRotation;
+            go.transform.localScale = src.localScale;
+
+            if (definition.MaterialOverride != null)
+            {
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = r.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++) mats[i] = definition.MaterialOverride;
+                    r.sharedMaterials = mats;
+                }
+            }
+            // The root owns physics; extra rigidbodies/colliders on the model would fight it.
+            foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) DestroySafe(rb);
+            foreach (var col in go.GetComponentsInChildren<Collider>(true)) DestroySafe(col);
+            foreach (Transform t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
+
+            if (TryGetVisualBounds(out Bounds b))
+                wrapper.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+        }
+
+        private bool TryGetVisualBounds(out Bounds bounds)
+        {
+            bool has = false;
+            bounds = new Bounds();
+            Matrix4x4 toRoot = transform.worldToLocalMatrix;
+            foreach (var mf in GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null || mf.transform.name == "__destroyed") continue;
+                Encapsulate(ref bounds, ref has, mf.sharedMesh.bounds, toRoot * mf.transform.localToWorldMatrix);
+            }
+            foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                Encapsulate(ref bounds, ref has, smr.localBounds, toRoot * smr.transform.localToWorldMatrix);
+            return has;
         }
 
         private void CreatePlaceholder()
@@ -265,18 +300,7 @@ namespace TidyUp.Items
             var box = GetComponent<BoxCollider>();
             if (box == null) box = gameObject.AddComponent<BoxCollider>();
 
-            bool hasBounds = false;
-            var bounds = new Bounds();
-            Matrix4x4 toRoot = transform.worldToLocalMatrix;
-
-            foreach (var mf in GetComponentsInChildren<MeshFilter>(true))
-            {
-                // Skip meshes that are being destroyed this frame.
-                if (mf.sharedMesh == null || mf.transform.name == "__destroyed") continue;
-                Encapsulate(ref bounds, ref hasBounds, mf.sharedMesh.bounds, toRoot * mf.transform.localToWorldMatrix);
-            }
-            foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                Encapsulate(ref bounds, ref hasBounds, smr.localBounds, toRoot * smr.transform.localToWorldMatrix);
+            bool hasBounds = TryGetVisualBounds(out Bounds bounds);
 
             if (!hasBounds)
             {
