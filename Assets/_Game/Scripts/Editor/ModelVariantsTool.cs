@@ -49,12 +49,16 @@ namespace TidyUp.EditorTools
                 return;
             }
 
-            var department = AssetDatabase.LoadAssetAtPath<DepartmentDefinition>(TablewareDeptPath);
-            if (department == null)
+            if (model.GetComponentsInChildren<MeshFilter>(true).Length == 0 &&
+                model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length == 0)
             {
-                Fail($"Department not found: {TablewareDeptPath}\nRun Tidy Up > Greybox > Build Test Shop Scene once first.");
+                Fail($"{model.name}.fbx has no mesh inside (the file is empty).\n\n" +
+                     "Re-export from Blender: click the mug in the viewport so it has an orange outline, " +
+                     "then File > Export > FBX with 'Limit to: Selected Objects' and Object Types: Mesh.");
                 return;
             }
+
+            DepartmentDefinition department = EnsureTablewareDepartment();
 
             // Sort textures by their suffix after "Mug_Reindeer_".
             Texture2D normal = null, metallicRoughness = null;
@@ -122,7 +126,107 @@ namespace TidyUp.EditorTools
                           (metallicSmoothness != null ? "metallic/roughness: yes" : "metallic/roughness: NOT FOUND");
             Debug.Log($"[Mugs] {colors.Count} reindeer mugs ready in {MugItemsFolder} ({maps}).");
             EditorUtility.DisplayDialog("Reindeer mugs",
-                $"{colors.Count} mug variants are ready ({maps}).\n\nNow run Tidy Up > Greybox > Build Test Shop Scene.", "OK");
+                $"{colors.Count} mug variants are ready ({maps}).\n\nNow open your shop scene and run Tidy Up > Items > Add Reindeer Mugs To Open Scene.", "OK");
+        }
+
+        /// <summary>
+        /// Loads the tableware department, or creates just this one asset if it doesn't exist yet.
+        /// The same values as the greybox builder, so the builder will reuse it later.
+        /// Nothing else (scene, other assets) is touched.
+        /// </summary>
+        public static DepartmentDefinition EnsureTablewareDepartment()
+        {
+            var dept = AssetDatabase.LoadAssetAtPath<DepartmentDefinition>(TablewareDeptPath);
+            if (dept != null) return dept;
+            EnsureFolder(Path.GetDirectoryName(TablewareDeptPath)?.Replace('\\', '/'));
+            dept = ScriptableObject.CreateInstance<DepartmentDefinition>();
+            dept.EditorInit("tableware", "Посуда", new Color(0.30f, 0.50f, 0.80f), 3);
+            AssetDatabase.CreateAsset(dept, TablewareDeptPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Mugs] Created missing department {TablewareDeptPath}");
+            return dept;
+        }
+
+        // ------------------------------------------------------------ add mugs to the open scene
+
+        /// <summary>
+        /// Puts one of each mug variant into the scene that is open now (nothing is overwritten,
+        /// Ctrl+Z undoes it). Mugs go onto free tableware shelf slots if the scene has them,
+        /// otherwise in a row on the floor in front of the Player.
+        /// </summary>
+        [MenuItem("Tidy Up/Items/Add Reindeer Mugs To Open Scene", priority = 1)]
+        public static void AddMugsToOpenScene()
+        {
+            var defs = FindAssets<ItemDefinition>(MugItemsFolder, "t:ItemDefinition").OrderBy(d => d.name).ToList();
+            if (!AssetDatabase.IsValidFolder(MugItemsFolder) || defs.Count == 0)
+            {
+                Fail("No mug variants yet. Run Tidy Up > Items > Create Reindeer Mug Variants first.");
+                return;
+            }
+
+            DepartmentDefinition tableware = EnsureTablewareDepartment();
+
+            // Older Player prefabs can't carry items yet: add the missing components (nothing is removed).
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(GreyboxShopBuilder.PlayerPrefabPath) != null)
+                GreyboxShopBuilder.UpgradePlayerPrefab(GreyboxShopBuilder.PlayerPrefabPath);
+
+            var existing = Object.FindObjectsByType<PickupItem>(FindObjectsSortMode.None);
+
+            // Free tableware slots, shelf by shelf, board by board.
+            List<PlacementSlot> slots = Object.FindObjectsByType<PlacementSlot>(FindObjectsSortMode.None)
+                .Where(sl => sl.Department == tableware)
+                .Where(sl => !existing.Any(it => (it.transform.position - sl.transform.position).sqrMagnitude < 0.01f))
+                .OrderBy(sl => sl.transform.parent != null ? sl.transform.parent.GetSiblingIndex() : 0)
+                .ThenBy(sl => sl.transform.parent != null ? sl.transform.parent.name : "")
+                .ThenBy(sl => sl.name)
+                .ToList();
+
+            var group = new GameObject("--- Reindeer Mugs ---");
+            Undo.RegisterCreatedObjectUndo(group, "Add Reindeer Mugs");
+
+            var player = Object.FindAnyObjectByType<TidyUp.Player.FirstPersonController>();
+            Vector3 origin = player != null ? player.transform.position + player.transform.forward * 1.5f : Vector3.zero;
+            Vector3 right = player != null ? player.transform.right : Vector3.right;
+
+            int onShelf = 0;
+            for (int i = 0; i < defs.Count; i++)
+            {
+                ItemDefinition def = defs[i];
+                var go = new GameObject($"Item_{def.Id}");
+                go.transform.SetParent(group.transform, false);
+
+                bool useSlot = i < slots.Count;
+                if (useSlot)
+                {
+                    go.transform.SetPositionAndRotation(slots[i].AnchorPosition, slots[i].AnchorRotation);
+                    onShelf++;
+                }
+                else
+                {
+                    go.transform.position = origin + right * ((i - defs.Count / 2f) * 0.3f) + Vector3.up * 0.02f;
+                }
+
+                var rb = go.AddComponent<Rigidbody>();
+                rb.mass = def.Mass;
+                rb.interpolation = RigidbodyInterpolation.Interpolate;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                go.AddComponent<BoxCollider>();
+                var item = go.AddComponent<PickupItem>();
+                var so = new SerializedObject(item);
+                so.FindProperty("definition").objectReferenceValue = def;
+                so.FindProperty("snapToSlotOnStart").boolValue = useSlot;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                item.RefreshVisual();
+            }
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(group.scene);
+            Selection.activeGameObject = group;
+            string where = onShelf == defs.Count ? "on the tableware shelf"
+                : onShelf > 0 ? $"{onShelf} on the tableware shelf, the rest in front of the Player"
+                : "in front of the Player (no free tableware shelf slots in this scene)";
+            Debug.Log($"[Mugs] Added {defs.Count} mugs {where}. Save the scene (Ctrl+S) to keep them.");
+            EditorUtility.DisplayDialog("Reindeer mugs",
+                $"Added {defs.Count} mugs {where}.\n\nSave the scene with Ctrl+S to keep them. Ctrl+Z removes them.", "OK");
         }
 
         private static void SetupMaterial(Material mat, Texture2D color, Texture2D normal, Texture2D metallicSmoothness)
