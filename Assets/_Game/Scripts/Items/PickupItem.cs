@@ -180,6 +180,8 @@ namespace TidyUp.Items
         public void RefreshVisual()
         {
             if (definition == null) return;
+            // Objects that already are a mesh themselves (e.g. greybox cardboard boxes) keep their look.
+            if (definition.Prefab == null && GetComponent<MeshRenderer>() != null) return;
 
             Transform placeholder = transform.Find(PlaceholderVisualName);
             Transform model = transform.Find(ModelVisualName);
