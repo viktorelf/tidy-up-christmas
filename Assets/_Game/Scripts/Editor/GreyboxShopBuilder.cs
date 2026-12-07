@@ -859,6 +859,76 @@ namespace TidyUp.EditorTools
             Box("TreeGift_B", tree, new Vector3(-1.0f, 0.12f, -1.0f), new Vector3(0.4f, 0.24f, 0.3f), Mats["Gift_Gold"], false);
         }
 
+        /// <summary>
+        /// Adds grandma's letter table (and the game systems it needs: GameFlow, letter UI, HUD,
+        /// progress) to the scene that is open now, 1.5 m in front of the Player.
+        /// Nothing existing is changed or removed; Ctrl+Z undoes it.
+        /// </summary>
+        [MenuItem("Tidy Up/Intro/Add Letter Table To Open Scene", priority = 0)]
+        public static void AddIntroToOpenScene()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Intro", "Stop Play mode first.", "OK");
+                return;
+            }
+            if (Object.FindAnyObjectByType<LetterInteractable>() != null &&
+                !EditorUtility.DisplayDialog("Intro", "This scene already has a letter. Add another one?", "Add", "Cancel"))
+                return;
+
+            EnsureFolder(MaterialsFolder);
+            CreateMaterials(false); // loads existing materials, only creates missing ones
+
+            // Game systems, only the ones that are missing.
+            var flow = Object.FindAnyObjectByType<GameFlow>();
+            var letterUI = Object.FindAnyObjectByType<LetterUI>();
+            var progress = Object.FindAnyObjectByType<ShopProgress>();
+            var hud = Object.FindAnyObjectByType<ShopHUD>();
+            GameObject game = null;
+            if (flow == null || letterUI == null || progress == null || hud == null)
+            {
+                game = new GameObject("--- Game ---");
+                Undo.RegisterCreatedObjectUndo(game, "Add Letter Table");
+                if (flow == null) flow = game.AddComponent<GameFlow>();
+                if (progress == null) progress = game.AddComponent<ShopProgress>();
+                if (letterUI == null) letterUI = game.AddComponent<LetterUI>();
+                if (hud == null)
+                {
+                    hud = game.AddComponent<ShopHUD>();
+                    SetRef(hud, "flow", flow);
+                    SetRef(hud, "progress", progress);
+                }
+            }
+
+            var player = Object.FindAnyObjectByType<FirstPersonController>();
+            if (player != null)
+            {
+                SetRef(letterUI, "player", player);
+                SetRef(letterUI, "input", player.GetComponent<PlayerInputReader>());
+                Undo.RecordObject(player, "Add Letter Table");
+                SetFloat(player, "startPitch", SpawnPitch); // look down at the table at start
+            }
+
+            var intro = new GameObject("--- Intro ---").transform;
+            Undo.RegisterCreatedObjectUndo(intro.gameObject, "Add Letter Table");
+            BuildIntroTable(intro, letterUI);
+            Transform table = intro.Find("IntroTable");
+            if (player != null && table != null)
+            {
+                Vector3 fwd = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+                if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+                Vector3 pos = player.transform.position + fwd * 1.5f;
+                pos.y = player.transform.position.y - 0.05f; // player stands 5 cm above the floor
+                table.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, Vector3.up));
+            }
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(intro.gameObject.scene);
+            Selection.activeTransform = table != null ? table : intro;
+            EditorUtility.DisplayDialog("Intro",
+                "Letter table added in front of the Player.\n\nMove it with the Move tool if you like, then save with Ctrl+S. " +
+                "The letter text can be edited on GrandmaLetters > Letter Interactable. Ctrl+Z removes everything.", "OK");
+        }
+
         private static void BuildIntroTable(Transform parent, LetterUI letterUI)
         {
             var table = Group("IntroTable", parent);
