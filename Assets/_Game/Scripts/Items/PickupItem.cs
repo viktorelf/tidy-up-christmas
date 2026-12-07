@@ -22,6 +22,9 @@ namespace TidyUp.Items
         [SerializeField] private ItemDefinition definition;
         [SerializeField] private string pickUpPrompt = "Взять";
 
+        [Tooltip("If the item stands on a matching shelf slot when the game starts, count it as already placed.")]
+        [SerializeField] private bool snapToSlotOnStart;
+
         private static readonly List<PickupItem> AllItems = new List<PickupItem>();
 
         /// <summary>Every enabled item in the loaded scenes.</summary>
@@ -54,6 +57,22 @@ namespace TidyUp.Items
             _rb = GetComponent<Rigidbody>();
             if (definition != null) _rb.mass = definition.Mass;
             RefreshVisual();
+        }
+
+        private void Start()
+        {
+            if (!snapToSlotOnStart || IsPlaced || IsCarried || definition == null) return;
+            Collider[] hits = Physics.OverlapSphere(transform.position + Vector3.up * 0.02f, 0.05f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            foreach (Collider c in hits)
+            {
+                var slot = c.GetComponent<PlacementSlot>();
+                if (slot != null && slot.IsFree && slot.Accepts(definition))
+                {
+                    OnPlaced(slot);
+                    return;
+                }
+            }
         }
 
         private void OnEnable()

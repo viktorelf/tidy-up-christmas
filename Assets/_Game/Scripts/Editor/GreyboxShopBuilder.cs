@@ -36,7 +36,7 @@ namespace TidyUp.EditorTools
         private const string PrefabsFolder = Root + "/Prefabs/Greybox";
         private const string DepartmentsFolder = Root + "/Data/Departments";
         private const string ItemsFolder = Root + "/Data/Items";
-        private const string PlayerPrefabPath = Root + "/Prefabs/Player/Player.prefab";
+        internal const string PlayerPrefabPath = Root + "/Prefabs/Player/Player.prefab";
         private const string TallShelfPrefabPath = PrefabsFolder + "/Shelf_Tall.prefab";
         private const string LowShelfPrefabPath = PrefabsFolder + "/Shelf_Low.prefab";
         private const string MugShelfPrefabPath = PrefabsFolder + "/Shelf_Tall_8Slots.prefab";
@@ -407,7 +407,7 @@ namespace TidyUp.EditorTools
         }
 
         /// <summary>Adds components that newer versions need (ItemCarrier...) to an existing Player prefab.</summary>
-        private static GameObject UpgradePlayerPrefab(string path)
+        internal static GameObject UpgradePlayerPrefab(string path)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(path);
             try
