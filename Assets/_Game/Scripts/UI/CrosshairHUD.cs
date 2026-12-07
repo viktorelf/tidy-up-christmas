@@ -21,7 +21,7 @@ namespace TidyUp.UI
         [SerializeField] private string dropKeyLabel = "Q";
         [SerializeField] private bool showControlsHint = true;
         [SerializeField] private string controlsHint =
-            "WASD ходьба · Мышь обзор · Shift бег · Ctrl присесть · Space прыжок · E действие · Q бросить · Esc курсор";
+            "WASD ходьба · Мышь обзор · Shift бег · Ctrl присесть · Space прыжок · E действие · Q бросить · Колесо выбрать предмет · Esc курсор";
 
         [Header("Carry texts")]
         [SerializeField] private string carryingLabel = "В руках";
@@ -30,11 +30,15 @@ namespace TidyUp.UI
         [SerializeField] private string occupiedPrompt = "Место занято";
         [SerializeField] private string dropPrompt = "Бросить";
         [SerializeField] private string departmentLabel = "Отдел";
+        [SerializeField] private string inventoryTitle = "В руках";
+        [SerializeField] private string scrollHint = "колесо мыши / 1-5";
+        [SerializeField] private Color selectedColor = new Color(1f, 0.82f, 0.35f, 0.95f);
         [SerializeField] private Color badColor = new Color(1f, 0.55f, 0.5f, 1f);
 
         private Texture2D _dot;
         private GUIStyle _promptStyle;
         private GUIStyle _hintStyle;
+        private GUIStyle _listStyle, _listTitleStyle;
 
         private void Awake()
         {
@@ -74,8 +78,8 @@ namespace TidyUp.UI
             }
 
             bool carrying = carrier != null && carrier.IsCarrying;
-            bool hasTarget = carrying ? carrier.Target != PlacementTarget.None
-                : raycaster != null && raycaster.HasTarget;
+            bool slotTarget = carrying && carrier.Target != PlacementTarget.None;
+            bool hasTarget = slotTarget || (raycaster != null && raycaster.HasTarget);
             float size = hasTarget ? targetSize : idleSize;
             var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
 
@@ -90,6 +94,11 @@ namespace TidyUp.UI
                 string dept = item.Department != null ? $" ({item.Department.DisplayName})" : string.Empty;
                 ShadowLabel(new Rect(0, Screen.height - 70f, Screen.width, 30f),
                     $"{carryingLabel}: {item.DisplayName}{dept}   ·   [{dropKeyLabel}] {dropPrompt}", Color.white);
+                DrawInventory();
+
+                if (!slotTarget && raycaster != null && raycaster.HasTarget)
+                    ShadowLabel(new Rect(0, center.y + 18f, Screen.width, 30f),
+                        $"[{interactKeyLabel}] {raycaster.CurrentPrompt}", Color.white);
 
                 switch (carrier.Target)
                 {
@@ -122,6 +131,48 @@ namespace TidyUp.UI
 
             if (showControlsHint)
                 GUI.Label(new Rect(12, Screen.height - 28, Screen.width - 24, 22), controlsHint, _hintStyle);
+        }
+
+        /// <summary>List of carried items on the left; the one in the hand is highlighted.</summary>
+        private void DrawInventory()
+        {
+            var items = carrier.Items;
+            if (_listStyle == null)
+            {
+                _listStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleLeft };
+                _listTitleStyle = new GUIStyle(_listStyle) { fontStyle = FontStyle.Bold, fontSize = 14 };
+            }
+
+            const float w = 300f, row = 30f, pad = 8f;
+            float h = pad * 2 + 22f + row * carrier.Capacity;
+            var panel = new Rect(14f, (Screen.height - h) * 0.5f, w, h);
+            Color old = GUI.color;
+            GUI.color = new Color(0.12f, 0.08f, 0.06f, 0.55f);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+
+            GUI.color = Color.white;
+            _listTitleStyle.normal.textColor = new Color(1f, 1f, 1f, 0.8f);
+            GUI.Label(new Rect(panel.x + pad, panel.y + pad, w - 2 * pad, 20f),
+                $"{inventoryTitle} {items.Count}/{carrier.Capacity}   ({scrollHint})", _listTitleStyle);
+
+            for (int i = 0; i < carrier.Capacity; i++)
+            {
+                var r = new Rect(panel.x + pad, panel.y + pad + 22f + i * row, w - 2 * pad, row - 4f);
+                bool selected = i == carrier.SelectedIndex && i < items.Count;
+                if (selected)
+                {
+                    GUI.color = selectedColor;
+                    GUI.DrawTexture(r, Texture2D.whiteTexture);
+                    GUI.color = Color.white;
+                }
+
+                string text = i < items.Count && items[i] != null ? $"{i + 1}. {items[i].DisplayName}" : $"{i + 1}. —";
+                _listStyle.fontStyle = selected ? FontStyle.Bold : FontStyle.Normal;
+                _listStyle.normal.textColor = selected ? new Color(0.2f, 0.12f, 0.05f)
+                    : i < items.Count ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                GUI.Label(new Rect(r.x + 8f, r.y, r.width - 8f, r.height), text, _listStyle);
+            }
+            GUI.color = old;
         }
 
         private void ShadowLabel(Rect rect, string text, Color color)

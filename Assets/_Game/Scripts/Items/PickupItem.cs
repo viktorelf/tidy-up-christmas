@@ -91,8 +91,8 @@ namespace TidyUp.Items
         {
             if (!enabled || IsCarried) return false;
             if (GameFlow.Instance != null && !GameFlow.Instance.CanPlay) return false;
-            var carrier = interactor.GetComponentInParent<ItemCarrier>();
-            return carrier != null && !carrier.IsCarrying;
+            // Also true when the hands are full: then E shows a "hands full" message.
+            return interactor.GetComponentInParent<ItemCarrier>() != null;
         }
 
         public void Interact(GameObject interactor)
@@ -122,6 +122,7 @@ namespace TidyUp.Items
 
         internal void OnPlaced(PlacementSlot slot)
         {
+            SetStowed(false);
             IsCarried = false;
             Slot = slot;
             slot.SetOccupant(this);
@@ -134,6 +135,7 @@ namespace TidyUp.Items
 
         internal void OnDropped(Vector3 position, Quaternion rotation, Vector3 velocity)
         {
+            SetStowed(false);
             IsCarried = false;
             transform.SetPositionAndRotation(position, rotation);
             SetCollidersEnabled(true);
@@ -143,6 +145,12 @@ namespace TidyUp.Items
             _rb.linearVelocity = velocity;
             _rb.angularVelocity = Vector3.zero;
             AnyStateChanged?.Invoke(this);
+        }
+
+        /// <summary>Hidden while carried but not in the hand (it's "in the bag").</summary>
+        internal void SetStowed(bool stowed)
+        {
+            foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = !stowed;
         }
 
         private void SetCollidersEnabled(bool on)
