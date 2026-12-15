@@ -28,7 +28,7 @@ namespace TidyUp.EditorTools
     ///   with an open gallery railing that overlooks the tree.
     ///   The player spawns inside, by the entrance, facing a little table with grandma's letters.
     /// </summary>
-    public static class GreyboxShopBuilder
+    public static partial class GreyboxShopBuilder
     {
         private const string Root = "Assets/_Game";
         private const string ScenePath = Root + "/Scenes/Greybox_Shop.unity";
@@ -234,7 +234,7 @@ namespace TidyUp.EditorTools
             BuildIntroTable(intro, letterUI);
 
             var items = new GameObject("--- Items (mess) ---").transform;
-            ScatterItems(items);
+            ScatterItems(items, MessAreas, CopiesPerItem);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab, scene);
             player.transform.SetPositionAndRotation(SpawnPosition, Quaternion.identity); // facing +Z, the table
@@ -944,17 +944,17 @@ namespace TidyUp.EditorTools
             new Area(4.2f, 5.3f, 10.0f, 12.8f, MezzanineY),  // top of the stairs
         };
 
-        private static void ScatterItems(Transform parent)
+        private static void ScatterItems(Transform parent, Area[] areas, int copiesPerItem)
         {
             var rng = new System.Random(1225);
             var used = new List<Vector3>();
             int index = 0;
 
-            for (int copy = 0; copy < CopiesPerItem; copy++)
+            for (int copy = 0; copy < copiesPerItem; copy++)
             {
                 foreach (ItemDefinition def in ItemDefs)
                 {
-                    Area area = MessAreas[(index * 7 + copy * 3) % MessAreas.Length];
+                    Area area = areas[(index * 7 + copy * 3) % areas.Length];
                     Vector3 pos = FindFreeSpot(area, rng, used);
                     used.Add(pos);
                     float yaw = (float)rng.NextDouble() * 360f;
@@ -969,7 +969,7 @@ namespace TidyUp.EditorTools
             {
                 var def = AssetDatabase.LoadAssetAtPath<ItemDefinition>(AssetDatabase.GUIDToAssetPath(guid));
                 if (def == null) continue;
-                Area area = MessAreas[(index * 7) % MessAreas.Length];
+                Area area = areas[(index * 7) % areas.Length];
                 Vector3 pos = FindFreeSpot(area, rng, used);
                 used.Add(pos);
                 CreateItem(parent, def, $"Item_{def.Id}", pos, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
