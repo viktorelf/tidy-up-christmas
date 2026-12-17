@@ -30,6 +30,12 @@ namespace TidyUp.Player
         public bool SprintHeld { get; private set; }
         public bool InteractPressed { get; private set; }
 
+        /// <summary>Mouse wheel this frame: &gt; 0 up, &lt; 0 down (0 if not scrolled).</summary>
+        public float ScrollDelta { get; private set; }
+
+        /// <summary>Number key 1-9 pressed this frame as index 0-8, or -1.</summary>
+        public int SelectSlotPressed { get; private set; } = -1;
+
         /// <summary>Q / right mouse: drop the carried item.</summary>
         public bool DropPressed { get; private set; }
 
@@ -48,6 +54,9 @@ namespace TidyUp.Player
         private InputAction _sprint;
         private InputAction _interact;
         private InputAction _drop;
+        private InputAction _scroll;
+        private InputAction _prevItem;
+        private InputAction _nextItem;
         private InputAction _unlockCursor;
         private InputAction _lockCursor;
 
@@ -89,6 +98,10 @@ namespace TidyUp.Player
             _drop.AddBinding("<Mouse>/rightButton");
             _drop.AddBinding("<Gamepad>/buttonNorth");
 
+            _scroll = new InputAction("Scroll", InputActionType.Value, "<Mouse>/scroll/y");
+            _prevItem = new InputAction("PrevItem", InputActionType.Button, "<Gamepad>/leftShoulder");
+            _nextItem = new InputAction("NextItem", InputActionType.Button, "<Gamepad>/rightShoulder");
+
             _unlockCursor = new InputAction("UnlockCursor", InputActionType.Button, "<Keyboard>/escape");
             _lockCursor = new InputAction("LockCursor", InputActionType.Button, "<Mouse>/leftButton");
         }
@@ -103,6 +116,9 @@ namespace TidyUp.Player
             _sprint.Enable();
             _interact.Enable();
             _drop.Enable();
+            _scroll.Enable();
+            _prevItem.Enable();
+            _nextItem.Enable();
             _unlockCursor.Enable();
             _lockCursor.Enable();
         }
@@ -117,6 +133,9 @@ namespace TidyUp.Player
             _sprint.Disable();
             _interact.Disable();
             _drop.Disable();
+            _scroll.Disable();
+            _prevItem.Disable();
+            _nextItem.Disable();
             _unlockCursor.Disable();
             _lockCursor.Disable();
         }
@@ -131,6 +150,9 @@ namespace TidyUp.Player
             _sprint.Dispose();
             _interact.Dispose();
             _drop.Dispose();
+            _scroll.Dispose();
+            _prevItem.Dispose();
+            _nextItem.Dispose();
             _unlockCursor.Dispose();
             _lockCursor.Dispose();
         }
@@ -145,6 +167,22 @@ namespace TidyUp.Player
             SprintHeld = _sprint.IsPressed();
             InteractPressed = _interact.WasPressedThisFrame();
             DropPressed = _drop.WasPressedThisFrame();
+            float scroll = _scroll.ReadValue<float>();
+            if (_prevItem.WasPressedThisFrame()) scroll = 1f;
+            if (_nextItem.WasPressedThisFrame()) scroll = -1f;
+            ScrollDelta = scroll;
+            SelectSlotPressed = -1;
+            if (Keyboard.current != null)
+            {
+                for (int i = 0; i < 9; i++)
+                {
+                    if (Keyboard.current[Key.Digit1 + i].wasPressedThisFrame)
+                    {
+                        SelectSlotPressed = i;
+                        break;
+                    }
+                }
+            }
             UnlockCursorPressed = _unlockCursor.WasPressedThisFrame();
             LockCursorPressed = _lockCursor.WasPressedThisFrame();
         }
@@ -163,6 +201,16 @@ namespace TidyUp.Player
             SprintHeld = Input.GetKey(KeyCode.LeftShift);
             InteractPressed = Input.GetKeyDown(KeyCode.E);
             DropPressed = Input.GetKeyDown(KeyCode.Q) || Input.GetMouseButtonDown(1);
+            ScrollDelta = Input.mouseScrollDelta.y;
+            SelectSlotPressed = -1;
+            for (int i = 0; i < 9; i++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                {
+                    SelectSlotPressed = i;
+                    break;
+                }
+            }
             UnlockCursorPressed = Input.GetKeyDown(KeyCode.Escape);
             LockCursorPressed = Input.GetMouseButtonDown(0);
         }

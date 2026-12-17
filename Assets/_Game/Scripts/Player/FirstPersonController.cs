@@ -35,6 +35,10 @@ namespace TidyUp.Player
         [SerializeField] private float crouchingCameraHeight = 0.95f;
         [SerializeField, Min(0.1f)] private float crouchTransitionSpeed = 8f;
 
+        [Header("Camera")]
+        [Tooltip("Field of view in degrees. Smaller = less fisheye, things look closer.")]
+        [SerializeField, Range(40f, 100f)] private float fieldOfView = 60f;
+
         [Header("Look")]
         [Tooltip("Degrees per mouse pixel.")]
         [SerializeField, Min(0f)] private float mouseSensitivity = 0.12f;
@@ -79,6 +83,12 @@ namespace TidyUp.Player
             {
                 var cam = GetComponentInChildren<Camera>();
                 if (cam != null) cameraRoot = cam.transform;
+            }
+
+            if (cameraRoot != null)
+            {
+                var cam = cameraRoot.GetComponentInChildren<Camera>();
+                if (cam != null) cam.fieldOfView = fieldOfView;
             }
 
             _currentHeight = standingHeight;
